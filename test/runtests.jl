@@ -1,5 +1,6 @@
 using NeoclassicalTransport
 using NeoclassicalTransport.IMAS
+using ForwardDiff
 using Test
 
 dd = IMAS.json2imas(joinpath(@__DIR__, "highbetap_fpp_325_ods.json"))
@@ -36,3 +37,5 @@ cp1d = dd.core_profiles.profiles_1d[];
         @test true
     end
 end
+
+include("runtests_ad.jl")
