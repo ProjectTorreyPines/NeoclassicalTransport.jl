@@ -51,17 +51,30 @@ input_neo = NeoclassicalTransport.InputNEO(eqt, cp1d, gridpoint)
 sol  = NeoclassicalTransport.run_yanccnn(input_neo)        # GACODE.FluxSolution, gyro-Bohm units
 flow = NeoclassicalTransport.run_yanccnn_flow(input_neo)   # poloidal flows and parallel current
 sol  = NeoclassicalTransport.run_yanccnn(input_neo; uncertain=true)   # Measurements: mean ± spread over the ensemble
+
+# with the electron density [m⁻³] and temperature [eV] of the point: the models with pairwise Coulomb logarithms
+ne, Te = cp1d.electrons.density[gridpoint], cp1d.electrons.temperature[gridpoint]
+sol  = NeoclassicalTransport.run_yanccnn(input_neo; ne, Te)
+flow = NeoclassicalTransport.run_yanccnn_flow(input_neo; ne, Te)
 ```
 
 The models are ensembles of 20 networks trained on drift kinetic solutions with sonic toroidal
-rotation for core plasmas (r/a from 0.1 to 0.9, deuterium with carbon, 41 poloidal and 10 energy points):
+rotation for core plasmas (r/a from 0.1 to 0.9, deuterium with carbon, 10 energy points):
 
-| `model` | training set | pitch points | median / 90th percentile error on held-out data |
+| `model` | training set | pitch × poloidal points | median / 90th percentile error on held-out data |
 |---|---|---|---|
-| `yanccnn_mastu+nstx_flux` (default of `run_yanccnn`) | MAST-U and NSTX | 65 | 0.2–0.4 % / 0.9–2.3 % |
-| `yanccnn_mastu+nstx_flow` (default of `run_yanccnn_flow`) | MAST-U and NSTX | 65 | below 0.1 % / 0.3 % |
-| `yanccnn_d3d_flux` | DIII-D | 129 | 0.06–0.14 % / 0.4–0.9 % |
-| `yanccnn_d3d_flow` | DIII-D | 129 | 0.02–0.06 % / 0.1–0.3 % |
+| `yanccnn_mastu+nstx_flux` (default of `run_yanccnn` with `ne`, `Te`) | MAST-U and NSTX | 129 × 81 | 0.15–0.27 % / 0.7–1.7 % |
+| `yanccnn_mastu+nstx_flow` (default of `run_yanccnn_flow` with `ne`, `Te`) | MAST-U and NSTX | 129 × 81 | 0.02–0.04 % / 0.1–0.3 % |
+| `yanccnn_mastu+nstx_flux_unitless` (default of `run_yanccnn` without) | MAST-U and NSTX | 65 × 41 | 0.2–0.4 % / 0.9–2.3 % |
+| `yanccnn_mastu+nstx_flow_unitless` (default of `run_yanccnn_flow` without) | MAST-U and NSTX | 65 × 41 | below 0.1 % / 0.3 % |
+| `yanccnn_d3d_flux_unitless` | DIII-D | 129 × 41 | 0.06–0.14 % / 0.4–0.9 % |
+| `yanccnn_d3d_flow_unitless` | DIII-D | 129 × 41 | 0.02–0.06 % / 0.1–0.3 % |
+
+The models without a suffix were trained on solutions with a Coulomb logarithm for each pair of
+species, as the solver computes them from the densities and temperatures; they take the electron
+density and temperature as two more inputs and are the ones to prefer. The `_unitless` models were
+trained with the one Coulomb logarithm implied by the collision frequency `NU_1` of the `InputNEO`,
+and need the dimensionless inputs alone.
 
 The errors are those of the ensemble mean relative to the solver, over the output channels. The plasma
 is reduced to a bulk ion, one lumped impurity and electrons (`yanccnn_inputs`), and

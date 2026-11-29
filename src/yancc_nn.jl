@@ -440,9 +440,31 @@ function yanccnn_inputs(input_neo::InputNEO)
         ZETA=req(:ZETA), ZMAG_OVER_A=req(:ZMAG_OVER_A))
 end
 
-function _yanccnn_x(ens::YanccNNEnsemble, input_neo::InputNEO)
+# `ne` [m⁻³] and `Te` [eV] of the point are the inputs `NE` [10¹⁹ m⁻³] and `TE` [keV] of the models that have them
+function _yanccnn_x(ens::YanccNNEnsemble, input_neo::InputNEO, ne, Te)
     inputs = yanccnn_inputs(input_neo)
-    return [getfield(inputs, Symbol(replace(name, "_log10" => ""))) for name in ens.xnames]
+    if _yanccnn_needs_ne_Te(ens)
+        (ne === nothing || Te === nothing) && error("Yancc-NN: model $(ens.name) needs the electron density and temperature: pass `ne` [m⁻³] and `Te` [eV]")
+        inputs = merge(inputs, (NE=ne / 1e19, TE=Te / 1e3))
+    end
+    return collect(promote((getfield(inputs, Symbol(replace(name, "_log10" => ""))) for name in ens.xnames)...))
+end
+
+_yanccnn_needs_ne_Te(ens::YanccNNEnsemble) = "NE_log10" in ens.xnames || "TE_log10" in ens.xnames
+
+# One value of `ne` or `Te` for each InputNEO (`nothing` when not given)
+_yanccnn_each(::Nothing, n::Integer) = fill(nothing, n)
+_yanccnn_each(v::Real, n::Integer) = fill(v, n)
+function _yanccnn_each(v::AbstractVector, n::Integer)
+    length(v) == n || error("Yancc-NN: $(length(v)) values of `ne` or `Te` for $n InputNEO")
+    return v
+end
+
+# The default model: trained on pairwise Coulomb logarithms when `ne` and `Te` are given,
+# the `_unitless` model of the dimensionless inputs alone otherwise
+function _yanccnn_default_model(group::AbstractString, ne, Te)
+    (ne === nothing) == (Te === nothing) || error("Yancc-NN: pass both `ne` and `Te`, or neither")
+    return ne === nothing ? "yanccnn_mastu+nstx_$(group)_unitless" : "yanccnn_mastu+nstx_$(group)"
 end
 
 # Ensemble statistics of rows of `y` (outputs × members): the mean, or with `uncertain` the
@@ -455,9 +477,10 @@ function _yanccnn_stat(v::AbstractVector{T}, uncertain::Bool) where {T<:Real}
 end
 
 # Outputs of every member for a batch of InputNEO: name => (points, members) matrix
-function _yanccnn_outputs(ens::YanccNNEnsemble, input_neos::AbstractVector{<:InputNEO}, expected, warn_nn_train_bounds::Bool)
+function _yanccnn_outputs(ens::YanccNNEnsemble, input_neos::AbstractVector{<:InputNEO}, expected, warn_nn_train_bounds::Bool, ne, Te)
     Set(ens.ynames) == Set(expected) || error("Yancc-NN: model $(ens.name) has the outputs $(ens.ynames), not $(expected)")
-    y = yanccnn_array(ens, reduce(hcat, [_yanccnn_x(ens, input_neo) for input_neo in input_neos]); warn_nn_train_bounds)
+    nes, Tes = _yanccnn_each(ne, length(input_neos)), _yanccnn_each(Te, length(input_neos))
+    y = yanccnn_array(ens, reduce(hcat, [_yanccnn_x(ens, input_neo, nes[s], Tes[s]) for (s, input_neo) in enumerate(input_neos)]); warn_nn_train_bounds)
     return Dict(name => view(y, k, :, :) for (k, name) in enumerate(ens.ynames))
 end
 
@@ -465,7 +488,7 @@ const _YANCCNN_FLUX = ["$(f)flux_tgyro_$(s)" for f in ("p", "e", "m") for s in (
 const _YANCCNN_FLOW = ["jpar", "vpol_elec", "vpol_ion1", "vpol_ion2"]
 
 """
-    run_yanccnn(input_neo::InputNEO; model="yanccnn_mastu+nstx_flux", uncertain=false, warn_nn_train_bounds=false)
+    run_yanccnn(input_neo::InputNEO; ne=nothing, Te=nothing, model=nothing, uncertain=false, warn_nn_train_bounds=false)
     run_yanccnn(input_neos::Vector{<:InputNEO}; ...)    # one batched evaluation, faster than one call per InputNEO
 
 Neoclassical fluxes from the Yancc-NN surrogate, as a `GACODE.FluxSolution` in gyro-Bohm
@@ -475,15 +498,24 @@ impurity; `ENERGY_FLUX_i` and `STRESS_TOR_i` sum the two ions.
 With `uncertain=true` the values are `Measurements.Measurement`s: ensemble mean ± standard
 deviation over the members (for the summed ion channels, of the sum in each member).
 
-`model`: see [`yanccnn_models`](@ref). The shipped models were trained on MAST-U and NSTX
-(`yanccnn_mastu+nstx_*`, the default) or DIII-D (`yanccnn_d3d_*`) core plasmas (r/a from 0.1 to 0.9,
+`ne` [m⁻³] and `Te` [eV]: electron density and temperature of the point (one value for each
+`InputNEO`). The models need them unless their name ends in `_unitless`: they were trained on
+solutions with a Coulomb logarithm for each pair of species, which depends on the density and
+the temperature and not only on the dimensionless inputs. The `_unitless` models were trained
+with the one Coulomb logarithm implied by `NU_1`, and ignore `ne` and `Te`.
+
+`model`: see [`yanccnn_models`](@ref). The default is `yanccnn_mastu+nstx_flux` when `ne`
+and `Te` are given and `yanccnn_mastu+nstx_flux_unitless` otherwise. The shipped models were trained on
+MAST-U and NSTX (`yanccnn_mastu+nstx_*`) or DIII-D (`yanccnn_d3d_*`) core plasmas (r/a from 0.1 to 0.9,
 deuterium with carbon) with measured sonic rotation;
 `warn_nn_train_bounds=true` warns when an input is outside the range of the training set. The
 signs of the outputs are those of the training devices' field and current directions,
 which are not inputs.
 """
-function run_yanccnn(input_neos::AbstractVector{<:InputNEO}; model::AbstractString="yanccnn_mastu+nstx_flux", uncertain::Bool=false, warn_nn_train_bounds::Bool=false)
-    y = _yanccnn_outputs(load_yanccnn_once(model), input_neos, _YANCCNN_FLUX, warn_nn_train_bounds)
+function run_yanccnn(input_neos::AbstractVector{<:InputNEO}; ne=nothing, Te=nothing, model::Union{Nothing,AbstractString}=nothing, uncertain::Bool=false,
+    warn_nn_train_bounds::Bool=false)
+    model === nothing && (model = _yanccnn_default_model("flux", ne, Te))
+    y = _yanccnn_outputs(load_yanccnn_once(model), input_neos, _YANCCNN_FLUX, warn_nn_train_bounds, ne, Te)
     stat(name, s) = _yanccnn_stat(view(y[name], s, :), uncertain)
     stat(name1, name2, s) = _yanccnn_stat(view(y[name1], s, :) .+ view(y[name2], s, :), uncertain)
     return map(eachindex(input_neos)) do s
@@ -512,15 +544,17 @@ struct YanccNNFlowSolution{T<:Real}
 end
 
 """
-    run_yanccnn_flow(input_neo::InputNEO; model="yanccnn_mastu+nstx_flow", uncertain=false, warn_nn_train_bounds=false)
+    run_yanccnn_flow(input_neo::InputNEO; ne=nothing, Te=nothing, model=nothing, uncertain=false, warn_nn_train_bounds=false)
     run_yanccnn_flow(input_neos::Vector{<:InputNEO}; ...)
 
 Poloidal flows and parallel current from the Yancc-NN flow surrogate, as a
 [`YanccNNFlowSolution`](@ref) (ensemble mean, or mean ± standard deviation over the members
 with `uncertain=true`). Options as in [`run_yanccnn`](@ref).
 """
-function run_yanccnn_flow(input_neos::AbstractVector{<:InputNEO}; model::AbstractString="yanccnn_mastu+nstx_flow", uncertain::Bool=false, warn_nn_train_bounds::Bool=false)
-    y = _yanccnn_outputs(load_yanccnn_once(model), input_neos, _YANCCNN_FLOW, warn_nn_train_bounds)
+function run_yanccnn_flow(input_neos::AbstractVector{<:InputNEO}; ne=nothing, Te=nothing, model::Union{Nothing,AbstractString}=nothing, uncertain::Bool=false,
+    warn_nn_train_bounds::Bool=false)
+    model === nothing && (model = _yanccnn_default_model("flow", ne, Te))
+    y = _yanccnn_outputs(load_yanccnn_once(model), input_neos, _YANCCNN_FLOW, warn_nn_train_bounds, ne, Te)
     stat(name, s) = _yanccnn_stat(view(y[name], s, :), uncertain)
     return [YanccNNFlowSolution(stat("vpol_ion1", s), stat("vpol_ion2", s), stat("vpol_elec", s), stat("jpar", s)) for s in eachindex(input_neos)]
 end
