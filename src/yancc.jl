@@ -272,7 +272,7 @@ function yancc_rotation(input_neo::InputNEO, T_norm::Real, a::Real)
 end
 
 """
-    yancc_operator(input_neo::InputNEO, n_norm, T_norm, a; rotation=true, ntheta=41, nalpha=65, nx=10, p1="4z")
+    yancc_operator(input_neo::InputNEO, n_norm, T_norm, a; rotation=true, pairwise=false, ntheta=41, nalpha=65, nx=10, p1="4z")
 
 `Yancc.DKEOperator` of the local problem that `input_neo` poses to NEO, for the density
 `n_norm` [m⁻³], the temperature `T_norm` [eV] and the minor radius `a` [m] that normalize it
@@ -283,14 +283,20 @@ There is no radial electric field besides that of the rotation (`DPHI0DR = 0`).
 
 The solution depends on the normalizing values only through the dimensionless inputs: any
 `n_norm`, `T_norm` and `a` give the same [`yancc_neo_outputs`](@ref).
+
+With `pairwise`, each pair of species has the Coulomb logarithm of Yancc for its densities
+and temperatures instead of the single one implied by `NU_1`. The normalizing values then
+matter and have to be the physical ones; `a` is the one that gives `NU_1` with the Coulomb
+logarithm that `NU_1` was built with.
 """
-function yancc_operator(input_neo::InputNEO, n_norm::Real, T_norm::Real, a::Real; rotation::Bool=true, ntheta::Integer=41,
+function yancc_operator(input_neo::InputNEO, n_norm::Real, T_norm::Real, a::Real; rotation::Bool=true, pairwise::Bool=false, ntheta::Integer=41,
     nalpha::Integer=65, nx::Integer=10, p1::AbstractString="4z")
     md = IMAS.cgs.md / 1e3   # kg
     vnorm = sqrt(Float64(T_norm) * Yancc.ELEMENTARY_CHARGE / md)
     Bunit = md * vnorm / (Yancc.ELEMENTARY_CHARGE * a * Float64(input_neo.RHO_STAR))
     field = miller_field(input_neo, a, Bunit; ntheta)
     species, lnlambda = yancc_species(input_neo, n_norm, T_norm, a)
+    pairwise && (lnlambda = nothing)
     rotation || return Yancc.DKEOperator(field, Yancc.UniformPitchAngleGrid(nalpha), Yancc.MaxwellSpeedGrid(nx), species, 0.0; p1, lnlambda)
     return Yancc.DKEOperator(field, Yancc.UniformPitchAngleGrid(nalpha), Yancc.MaxwellSpeedGrid(nx), species, 0.0; p1, lnlambda,
         rotation=yancc_rotation(input_neo, T_norm, a))
