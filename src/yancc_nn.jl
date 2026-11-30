@@ -464,7 +464,7 @@ end
 # the `_unitless` model of the dimensionless inputs alone otherwise
 function _yanccnn_default_model(group::AbstractString, ne, Te)
     (ne === nothing) == (Te === nothing) || error("Yancc-NN: pass both `ne` and `Te`, or neither")
-    return ne === nothing ? "yanccnn_mastu+nstx_$(group)_unitless" : "yanccnn_mastu+nstx_$(group)"
+    return ne === nothing ? "yanccnn_d3d_$(group)_unitless" : "yanccnn_d3d_$(group)"
 end
 
 # Ensemble statistics of rows of `y` (outputs × members): the mean, or with `uncertain` the
@@ -504,8 +504,8 @@ solutions with a Coulomb logarithm for each pair of species, which depends on th
 the temperature and not only on the dimensionless inputs. The `_unitless` models were trained
 with the one Coulomb logarithm implied by `NU_1`, and ignore `ne` and `Te`.
 
-`model`: see [`yanccnn_models`](@ref). The default is `yanccnn_mastu+nstx_flux` when `ne`
-and `Te` are given and `yanccnn_mastu+nstx_flux_unitless` otherwise. The shipped models were trained on
+`model`: see [`yanccnn_models`](@ref). The default is `yanccnn_d3d_flux` when `ne`
+and `Te` are given and `yanccnn_d3d_flux_unitless` otherwise. The shipped models were trained on
 MAST-U and NSTX (`yanccnn_mastu+nstx_*`) or DIII-D (`yanccnn_d3d_*`) core plasmas (r/a from 0.1 to 0.9,
 deuterium with carbon) with measured sonic rotation;
 `warn_nn_train_bounds=true` warns when an input is outside the range of the training set. The
