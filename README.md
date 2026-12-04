@@ -90,8 +90,7 @@ in a package installation they are downloaded on first use.
 for the whole ensemble (plain inputs to mean and standard deviation) and one for each member, with
 the normalisation in text files (needs `numpy` and `onnx`; `onnxruntime` for `--check`).
 
-The converted MAST-U and NSTX models are in `models/yanccnn_mastu+nstx_{flux,flow}/` and
-`models/yanccnn_mastu+nstx_{flux,flow}_unitless/` (ONNX files stored with Git LFS).
+The converted models are in `models/<name>/` (ONNX files stored with Git LFS).
 
 ## Fortran NEO (`run_neo`)
 
