@@ -138,12 +138,25 @@ cp1d = dd.core_profiles.profiles_1d[];
     @testset "yancc_nn.jl" begin
         NT = NeoclassicalTransport
         @test NT.yanccnn_models() == ["yanccnn_d3d_flow", "yanccnn_d3d_flow_unitless", "yanccnn_d3d_flux", "yanccnn_d3d_flux_unitless",
-            "yanccnn_mastu+nstx_flow", "yanccnn_mastu+nstx_flow_unitless", "yanccnn_mastu+nstx_flux", "yanccnn_mastu+nstx_flux_unitless"]
+            "yanccnn_mastu+nstx_flow", "yanccnn_mastu+nstx_flow_unitless", "yanccnn_mastu+nstx_flux", "yanccnn_mastu+nstx_flux_unitless",
+            "yanccnn_mastu+nstx_withnegD_flow", "yanccnn_mastu+nstx_withnegD_flux"]
         # the models with the electron density and temperature as inputs (27 inputs)
         for group in ("flux", "flow")
             ens = NT.load_yanccnn_once("yanccnn_mastu+nstx_$(group)")
             @test length(ens.members) == 20 && length(ens.xnames) == 27 && "NE_log10" in ens.xnames && "TE_log10" in ens.xnames
             ref = TOML.parsefile(joinpath(@__DIR__, "yanccnn_reference_$(group).toml"))
+            for (x, y) in zip(ref["x"], ref["y"])
+                out = NT.yanccnn_array(ens, Float64.(x))
+                mean_out = vec(sum(out; dims=2)) ./ size(out, 2)
+                @test all(abs.(mean_out .- y) .<= 1e-3 .* abs.(y) .+ 1e-5 .* ens.ysigma)
+            end
+        end
+        # the MAST-U and NSTX models trained on both signs of the triangularity (27 inputs)
+        for group in ("flux", "flow")
+            ens = NT.load_yanccnn_once("yanccnn_mastu+nstx_withnegD_$(group)")
+            @test length(ens.members) == 20 && length(ens.xnames) == 27 && "NE_log10" in ens.xnames && "TE_log10" in ens.xnames
+            @test ens.xmin[findfirst(==("DELTA"), ens.xnames)] < -0.4
+            ref = TOML.parsefile(joinpath(@__DIR__, "yanccnn_reference_withnegD_$(group).toml"))
             for (x, y) in zip(ref["x"], ref["y"])
                 out = NT.yanccnn_array(ens, Float64.(x))
                 mean_out = vec(sum(out; dims=2)) ./ size(out, 2)
@@ -250,6 +263,8 @@ cp1d = dd.core_profiles.profiles_1d[];
         @test sol2.ENERGY_FLUX_i == NT.run_yanccnn(input_neo; ne, Te, model="yanccnn_d3d_flux").ENERGY_FLUX_i
         @test NT.run_yanccnn(input_neo; ne, Te, model="yanccnn_d3d_flux_unitless").ENERGY_FLUX_i == sol.ENERGY_FLUX_i
         @test isfinite(NT.run_yanccnn(input_neo; ne, Te, model="yanccnn_mastu+nstx_flux").ENERGY_FLUX_i)
+        @test isfinite(NT.run_yanccnn(input_neo; ne, Te, model="yanccnn_mastu+nstx_withnegD_flux").ENERGY_FLUX_i)
+        @test isfinite(NT.run_yanccnn_flow(input_neo; ne, Te, model="yanccnn_mastu+nstx_withnegD_flow").jpar)
         @test NT.run_yanccnn(input_neo; ne, Te, model="yanccnn_mastu+nstx_flux_unitless").ENERGY_FLUX_i == sol_st.ENERGY_FLUX_i
         @test NT.run_yanccnn([input_neo, input_neo]; ne=[ne, 2ne], Te=[Te, Te])[1].ENERGY_FLUX_i ≈ sol2.ENERGY_FLUX_i rtol = 1e-12
         @test NT.run_yanccnn([input_neo, input_neo]; ne=[ne, 2ne], Te=[Te, Te])[2].ENERGY_FLUX_i != sol2.ENERGY_FLUX_i

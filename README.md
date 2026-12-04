@@ -69,6 +69,8 @@ rotation for core plasmas (r/a from 0.1 to 0.9, deuterium with carbon, 10 energy
 | `yanccnn_d3d_flow_unitless` | DIII-D | 129 × 41 | 0.02–0.06 % / 0.1–0.3 % | `run_yanccnn_flow` is not given `ne` and `Te` |
 | `yanccnn_mastu+nstx_flux` | MAST-U and NSTX | 129 × 81 | 0.15–0.27 % / 0.7–1.7 % | never: select with `model=` |
 | `yanccnn_mastu+nstx_flow` | MAST-U and NSTX | 129 × 81 | 0.02–0.04 % / 0.1–0.3 % | never: select with `model=` |
+| `yanccnn_mastu+nstx_withnegD_flux` | MAST-U and NSTX, both signs of triangularity | 129 × 81 | 0.12–0.22 % / 0.6–1.6 % | never: select with `model=` |
+| `yanccnn_mastu+nstx_withnegD_flow` | MAST-U and NSTX, both signs of triangularity | 129 × 81 | 0.01–0.04 % / 0.1–0.2 % | never: select with `model=` |
 | `yanccnn_mastu+nstx_flux_unitless` | MAST-U and NSTX | 65 × 41 | 0.2–0.4 % / 0.9–2.3 % | never: select with `model=` |
 | `yanccnn_mastu+nstx_flow_unitless` | MAST-U and NSTX | 65 × 41 | below 0.1 % / 0.3 % | never: select with `model=` |
 
@@ -77,6 +79,10 @@ species, as the solver computes them from the densities and temperatures; they t
 density and temperature as two more inputs and are the ones to prefer. The `_unitless` models were
 trained with the one Coulomb logarithm implied by the collision frequency `NU_1` of the `InputNEO`,
 and need the dimensionless inputs alone.
+
+The `_withnegD` models were trained on the MAST-U and NSTX set together with its mirror image in
+triangularity (`DELTA` and `S_DELTA` with the opposite sign, everything else unchanged), and are as
+accurate for either sign. The other models were trained on positive triangularity alone.
 
 The errors are those of the ensemble mean relative to the solver, over the output channels. The plasma
 is reduced to a bulk ion, one lumped impurity and electrons (`yanccnn_inputs`), and

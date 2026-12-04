@@ -507,7 +507,8 @@ with the one Coulomb logarithm implied by `NU_1`, and ignore `ne` and `Te`.
 `model`: see [`yanccnn_models`](@ref). The default is `yanccnn_d3d_flux` when `ne`
 and `Te` are given and `yanccnn_d3d_flux_unitless` otherwise. The shipped models were trained on
 MAST-U and NSTX (`yanccnn_mastu+nstx_*`) or DIII-D (`yanccnn_d3d_*`) core plasmas (r/a from 0.1 to 0.9,
-deuterium with carbon) with measured sonic rotation;
+deuterium with carbon) with measured sonic rotation; the `_withnegD` models also on the same plasmas
+with the opposite sign of the triangularity;
 `warn_nn_train_bounds=true` warns when an input is outside the range of the training set. The
 signs of the outputs are those of the training devices' field and current directions,
 which are not inputs.
