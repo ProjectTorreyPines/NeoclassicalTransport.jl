@@ -63,12 +63,12 @@ rotation for core plasmas (r/a from 0.1 to 0.9, deuterium with carbon, 10 energy
 
 | `model` | training set | pitch × poloidal points | median / 90th percentile error on held-out data | default when |
 |---|---|---|---|---|
-| `yanccnn_d3d_flux` | DIII-D | 129 × 81 | 0.09–0.16 % / 0.4–0.9 % | `run_yanccnn` is given `ne` and `Te` |
-| `yanccnn_d3d_flow` | DIII-D | 129 × 81 | 0.02–0.05 % / 0.1–0.3 % | `run_yanccnn_flow` is given `ne` and `Te` |
+| `yanccnn_d3d_flux` | DIII-D | 129 × 81 | 0.09–0.16 % / 0.4–0.9 % | never: select with `model=` |
+| `yanccnn_d3d_flow` | DIII-D | 129 × 81 | 0.02–0.05 % / 0.1–0.3 % | never: select with `model=` |
 | `yanccnn_d3d_flux_unitless` | DIII-D | 129 × 41 | 0.06–0.14 % / 0.4–0.9 % | `run_yanccnn` is not given `ne` and `Te` |
 | `yanccnn_d3d_flow_unitless` | DIII-D | 129 × 41 | 0.02–0.06 % / 0.1–0.3 % | `run_yanccnn_flow` is not given `ne` and `Te` |
-| `yanccnn_d3d_withnegD_flux` | DIII-D, both signs of triangularity | 129 × 81 | 0.06–0.12 % / 0.4–0.7 % | never: select with `model=` |
-| `yanccnn_d3d_withnegD_flow` | DIII-D, both signs of triangularity | 129 × 81 | 0.01–0.04 % / 0.1–0.2 % | never: select with `model=` |
+| `yanccnn_d3d_withnegD_flux` | DIII-D, both signs of triangularity | 129 × 81 | 0.06–0.12 % / 0.4–0.7 % | `run_yanccnn` is given `ne` and `Te` |
+| `yanccnn_d3d_withnegD_flow` | DIII-D, both signs of triangularity | 129 × 81 | 0.01–0.04 % / 0.1–0.2 % | `run_yanccnn_flow` is given `ne` and `Te` |
 | `yanccnn_mastu+nstx_flux` | MAST-U and NSTX | 129 × 81 | 0.15–0.27 % / 0.7–1.7 % | never: select with `model=` |
 | `yanccnn_mastu+nstx_flow` | MAST-U and NSTX | 129 × 81 | 0.02–0.04 % / 0.1–0.3 % | never: select with `model=` |
 | `yanccnn_mastu+nstx_withnegD_flux` | MAST-U and NSTX, both signs of triangularity | 129 × 81 | 0.12–0.22 % / 0.6–1.6 % | never: select with `model=` |

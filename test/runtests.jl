@@ -273,7 +273,10 @@ cp1d = dd.core_profiles.profiles_1d[];
         ne, Te = cp1d.electrons.density[i], cp1d.electrons.temperature[i]
         sol2 = NT.run_yanccnn(input_neo; ne, Te)
         @test isfinite(sol2.ENERGY_FLUX_i) && sol2.ENERGY_FLUX_i != sol.ENERGY_FLUX_i
-        @test sol2.ENERGY_FLUX_i == NT.run_yanccnn(input_neo; ne, Te, model="yanccnn_d3d_flux").ENERGY_FLUX_i
+        @test sol2.ENERGY_FLUX_i == NT.run_yanccnn(input_neo; ne, Te, model="yanccnn_d3d_withnegD_flux").ENERGY_FLUX_i
+        @test NT.run_yanccnn_flow(input_neo; ne, Te).jpar == NT.run_yanccnn_flow(input_neo; ne, Te, model="yanccnn_d3d_withnegD_flow").jpar
+        @test isfinite(NT.run_yanccnn(input_neo; ne, Te, model="yanccnn_d3d_flux").ENERGY_FLUX_i)
+        @test isfinite(NT.run_yanccnn_flow(input_neo; ne, Te, model="yanccnn_d3d_flow").jpar)
         @test NT.run_yanccnn(input_neo; ne, Te, model="yanccnn_d3d_flux_unitless").ENERGY_FLUX_i == sol.ENERGY_FLUX_i
         @test isfinite(NT.run_yanccnn(input_neo; ne, Te, model="yanccnn_mastu+nstx_flux").ENERGY_FLUX_i)
         @test isfinite(NT.run_yanccnn(input_neo; ne, Te, model="yanccnn_mastu+nstx_withnegD_flux").ENERGY_FLUX_i)
