@@ -14,13 +14,9 @@ include("chang_hinton.jl")
 
 include("FACIT.jl")
 
-include("yancc.jl")
-
 function _pkg_root()
     return normpath(joinpath(@__DIR__, ".."))
 end
-
-include("yancc_nn.jl")
 
 # Can we create files in `dir`? Probes with an actual write so it catches
 # read-only filesystems (EROFS, e.g. a container SIF) as well as plain
